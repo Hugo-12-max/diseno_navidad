@@ -594,7 +594,7 @@ body.is-playing .eq i { animation: eq 1s ease-in-out infinite; }
 /* Botón flotante */
 .fab {
   position: fixed;
-  right: max(1rem, env(safe-area-inset-right));
+  left: max(1rem, env(safe-area-inset-left)); /* a la derecha va el letrero de Netlify */
   bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 50;
   width: 54px; height: 54px;

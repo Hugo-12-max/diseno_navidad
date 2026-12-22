@@ -3,3 +3,6 @@
 .vscode/
 Thumbs.db
 desktop.ini
+
+# Copia lista para publicar
+PUBLICAR_NETLIFY/

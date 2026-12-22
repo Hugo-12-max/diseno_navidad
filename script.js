@@ -226,7 +226,8 @@
   const playerEl = $("#player");
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(([entry]) => {
-      fab.classList.toggle("is-shown", !entry.isIntersecting && !body.classList.contains("is-locked"));
+      // (antes de abrir la carta queda tapado por la portada)
+      fab.classList.toggle("is-shown", !entry.isIntersecting);
     }).observe(playerEl);
   }
 
@@ -413,7 +414,7 @@
     resizeTimer = setTimeout(() => {
       resizeSnow();
       resizeConfetti();
-      if (!body.classList.contains("is-locked")) buildLights($(".lights"));
+      buildLights($(body.classList.contains("is-locked") ? ".intro__lights" : ".lights"));
     }, 200);
   });
 
