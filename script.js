@@ -102,8 +102,13 @@
     confCanvas.height = Math.round(innerHeight * DPR);
   }
 
-  function burst(x, y, amount = 150, spread = 1) {
-    if (reduceMotion) return;
+  // "pedido" = la persona tocó algo para lanzarlo. En ese caso el confeti sale
+  // aunque el equipo tenga apagadas las animaciones (con menos papelitos).
+  function burst(x, y, amount = 150, spread = 1, pedido = false) {
+    if (reduceMotion) {
+      if (!pedido) return;
+      amount = Math.ceil(amount * 0.6);
+    }
     for (let i = 0; i < amount; i++) {
       const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * spread;
       const speed = (Math.random() * 11 + 6) * DPR;
@@ -301,21 +306,32 @@
   const intro = $("#intro");
   const openBtn = $("#openBtn");
 
+  // Tiempos de la apertura (van de la mano con las transiciones de styles.css)
+  const FADE_AT = 1900;   // la carta ya salió del sobre: empieza el fundido
+  const FADE_MS = 1400;   // lo que tarda en desvanecerse la portada
+
   openBtn.addEventListener("click", () => {
     openBtn.disabled = true;
     audio.play().catch(() => {});
     intro.classList.add("is-opening");
+    // La página se prepara detrás de la portada para que no se trabe al mostrarse
+    body.classList.add("is-opening");
+    buildLights($(".lights"));
 
     setTimeout(() => {
-      intro.classList.add("is-gone");
-      body.classList.remove("is-locked");
       window.scrollTo(0, 0);
-      buildLights($(".lights"));
+      intro.classList.add("is-gone");
+      body.classList.remove("is-locked", "is-opening");
+      body.classList.add("is-open");
       startReveals();
-      burst(innerWidth / 2, innerHeight * 0.45, innerWidth < 600 ? 120 : 200, 1.1);
-    }, reduceMotion ? 50 : 1150);
+      startSnow();
+    }, FADE_AT);
 
-    setTimeout(() => intro.remove(), 2200);
+    setTimeout(() => {
+      burst(innerWidth / 2, innerHeight * 0.45, innerWidth < 600 ? 120 : 200, 1.1);
+    }, FADE_AT + FADE_MS * 0.6);
+
+    setTimeout(() => intro.remove(), FADE_AT + FADE_MS + 150);
   }, { once: true });
 
   /* ---------------------------------------------------------
@@ -328,7 +344,7 @@
       void o.offsetWidth;
       o.classList.add("is-spun");
       const r = o.querySelector("svg").getBoundingClientRect();
-      burst(r.left + r.width / 2, r.top + r.height / 2, 28, 2);
+      burst(r.left + r.width / 2, r.top + r.height / 2, 28, 2, true);
     });
     o.addEventListener("animationend", (e) => {
       if (e.animationName === "spin-swing") o.classList.remove("is-spun");
@@ -338,9 +354,9 @@
   // Botón de celebrar
   $("#celebrateBtn").addEventListener("click", (e) => {
     const r = e.currentTarget.getBoundingClientRect();
-    burst(r.left + r.width / 2, r.top, 160, 0.9);
-    setTimeout(() => burst(innerWidth * 0.1, innerHeight, 90, 0.5), 220);
-    setTimeout(() => burst(innerWidth * 0.9, innerHeight, 90, 0.5), 380);
+    burst(r.left + r.width / 2, r.top, 160, 0.9, true);
+    setTimeout(() => burst(innerWidth * 0.1, innerHeight, 90, 0.5, true), 220);
+    setTimeout(() => burst(innerWidth * 0.9, innerHeight, 90, 0.5, true), 380);
   });
 
   // Foto en grande
@@ -367,12 +383,32 @@
   resizeSnow();
   resizeConfetti();
   buildLights($(".intro__lights"));
-  startSnow();
   tickCountdown();
   setInterval(tickCountdown, 1000);
 
+  // La música se baja al final, cuando la portada ya cargó, y queda lista para el clic
+  const preloadMusic = () => {
+    if (!audio.paused) return; // ya la pidieron
+    audio.preload = "auto"; // con esto empieza a bajar sola
+  };
+  if (document.readyState === "complete") preloadMusic();
+  else window.addEventListener("load", preloadMusic, { once: true });
+
+  // Pausa las animaciones de las secciones que no se ven
+  if ("IntersectionObserver" in window) {
+    const seen = new IntersectionObserver((entries) => {
+      entries.forEach((e) => e.target.classList.toggle("fuera", !e.isIntersecting));
+    }, { rootMargin: "80px" });
+    $$(".garland, .hero, .player, .lights, .closing").forEach((el) => seen.observe(el));
+  }
+
   let resizeTimer;
+  let lastW = innerWidth, lastH = innerHeight;
   window.addEventListener("resize", () => {
+    // En celular la barra del navegador cambia el alto al hacer scroll: no hay que rehacer nada
+    if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 160) return;
+    lastW = innerWidth;
+    lastH = innerHeight;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       resizeSnow();
@@ -384,6 +420,6 @@
   // Ahorra batería cuando la pestaña no está visible
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopSnow();
-    else startSnow();
+    else if (body.classList.contains("is-open")) startSnow();
   });
 })();
